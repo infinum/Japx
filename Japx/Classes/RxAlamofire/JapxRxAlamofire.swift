@@ -16,11 +16,14 @@ import Japx
 import JapxAlamofire
 #endif
 
+// Module-qualified names mark these retroactive conformances as intentional. Unlike `@retroactive`,
+// this also compiles on toolchains older than Swift 6.
+
 /// Extension to add `Reactive` capabilities to `DataRequest`
-extension DataRequest: ReactiveCompatible {}
+extension Alamofire.DataRequest: RxSwift.ReactiveCompatible {}
 
 /// Extension to add `Reactive` capabilities to `DownloadRequest`
-extension DownloadRequest: ReactiveCompatible {}
+extension Alamofire.DownloadRequest: RxSwift.ReactiveCompatible {}
 
 extension Reactive where Base: DataRequest {
     

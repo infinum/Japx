@@ -40,12 +40,15 @@ extension DataRequest {
     /// - parameter completionHandler: A closure to be executed once the request has finished.
     ///
     /// - returns: The request.
+    // `@preconcurrency` mirrors Alamofire's own `response(queue:responseSerializer:completionHandler:)`:
+    // the `@Sendable` requirement is not enforced on callers that haven't adopted Swift concurrency.
+    @preconcurrency
     @discardableResult
     public func responseJSONAPI(
         queue: DispatchQueue = .main,
         includeList: String? = nil,
         options: JapxKit.Decoder.Options = .default,
-        completionHandler: @escaping (AFDataResponse<Japx.Parameters>) -> Void
+        completionHandler: @escaping @Sendable (AFDataResponse<Japx.Parameters>) -> Void
     ) -> Self {
         return response(
             queue: queue,
@@ -65,12 +68,15 @@ extension DownloadRequest {
     /// - parameter completionHandler: A closure to be executed once the request has finished.
     ///
     /// - returns: The request.
+    // `@preconcurrency` mirrors Alamofire's own `response(queue:responseSerializer:completionHandler:)`:
+    // the `@Sendable` requirement is not enforced on callers that haven't adopted Swift concurrency.
+    @preconcurrency
     @discardableResult
     public func responseJSONAPI(
         queue: DispatchQueue = .main,
         includeList: String? = nil,
         options: JapxKit.Decoder.Options = .default,
-        completionHandler: @escaping (AFDownloadResponse<Japx.Parameters>) -> Void
+        completionHandler: @escaping @Sendable (AFDownloadResponse<Japx.Parameters>) -> Void
     ) -> Self {
         return response(
             queue: queue,
