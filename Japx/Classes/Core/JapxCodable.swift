@@ -48,7 +48,11 @@ public final class JapxEncoder {
 }
 
 /// Wrapper around JSONDecoder capable of decoding JSON:API objects into normal objects
-public final class JapxDecoder {
+///
+/// `Sendable` covers this wrapper's own stored properties; `JSONDecoder` is itself only
+/// `@unchecked Sendable`. Configure `jsonDecoder` before sharing an instance across
+/// isolation boundaries, and never mutate it while a decode is in flight.
+public final class JapxDecoder: Sendable {
     
     /// Underlying JSONDecoder, can be used to add date formats, ...
     public let jsonDecoder: JSONDecoder
