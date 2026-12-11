@@ -62,7 +62,7 @@ public struct JapxKit {
 public extension JapxKit.Decoder {
     
     /// `JapxKit.Decoder.Options` is a set of options affecting the decoding of JSON:API into JSON you request from `JapxKit.Decoder`.
-    struct Options {
+    struct Options: Sendable {
         
         /// Defines if a relationship that doesn't have related object stored in `included`
         /// shoud be parsed as a dictionary of only `type` and `id`.

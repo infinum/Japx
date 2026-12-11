@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
+  # The README badge shows the status of runs on master.
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Build and test code from the PR must not get a token that can do more than read.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: CI
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: macos-26   # pinned: macos-latest moves to new images, which can drop the Xcode selected below
+    timeout-minutes: 60   # a cold run takes about 20 minutes, most of it pod lib lint
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+
+      - name: Create simulator
+        run: |
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          RUNTIME=$(xcrun simctl list runtimes -j | jq -r --arg sdk "$SDK" '
+            def v: split(".") | map(tonumber);
+            [.runtimes[] | select(.isAvailable and .platform == "iOS" and (.version | v) >= ($sdk | v))]
+            | sort_by(.version | v) | first | .identifier // empty')
+          [ -n "$RUNTIME" ] || { echo "::error::No iOS runtime for SDK $SDK"; exit 1; }
+          echo "Simulator runtime: $RUNTIME (SDK $SDK)"
+          SIM_ID=$(xcrun simctl create 'iPhone 17 Pro' 'iPhone 17 Pro' "$RUNTIME")
+          echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
+          # Boot in the background while the build runs, then stop media indexing, which eats CPU on a fresh simulator.
+          export SIM_ID
+          nohup bash -c 'xcrun simctl bootstatus "$SIM_ID" -b > /dev/null &&
+            xcrun simctl spawn "$SIM_ID" launchctl disable user/foreground/com.apple.mediaanalysisd &&
+            xcrun simctl spawn "$SIM_ID" launchctl bootout user/foreground/com.apple.mediaanalysisd' > /dev/null 2>&1 &
+
+      # The Japx scheme builds Core only, and Japx_Tests imports Core alone. The four adapters
+      # are not in that scheme, and putting them there would not help: every adapter file is
+      # wrapped in `#if canImport(Alamofire)` / `#if canImport(Moya)`, and the xcodeproj has no
+      # Pods and no SPM package references, so those targets compile to empty frameworks and
+      # still report success.
+      #
+      # SwiftPM resolves Alamofire, RxSwift and Moya, so this is the only step that type-checks
+      # JapxAlamofire, JapxRxAlamofire, JapxMoya and JapxRxMoya. Runs before the tests so a
+      # compile break fails fast.
+      - name: Build all SwiftPM targets
+        run: swift build
+
+      - name: Run tests (Japx)
+        run: fastlane test scheme:"Japx" device:"$SIM_ID"
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ github.job }}
+          path: fastlane/test_output/*.xcresult
+          retention-days: 7
+
+      # Builds all six subspecs from the local sources with COCOAPODS defined, which flips the
+      # `#if !COCOAPODS` import branches in 8 files that no other step exercises. Also checks
+      # podspec metadata: license file, subspec dependency graph, swift_version, deployment targets.
+      #
+      # --platforms=ios: the Rx subspecs cannot link on macOS with modern Xcode. RxSwift 6.9.0
+      # still declares osx 10.10 in its own podspec, and clang then wants libarclite_macosx.a,
+      # which Xcode no longer ships.
+      #
+      # Append --allow-warnings if cosmetic podspec warnings block the build.
+      - name: Lint podspec
+        run: pod lib lint Japx.podspec --platforms=ios --verbose
