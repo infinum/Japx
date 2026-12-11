@@ -7,8 +7,7 @@ platform :ios do
       scheme: options[:scheme],
       configuration: options[:configuration],   # nil = the scheme's Test configuration
       destination: "platform=iOS Simulator,id=#{options[:device]}",
-      xcargs: "-enableCodeCoverage YES COMPILER_INDEX_STORE_ENABLE=NO",
-      number_of_retries: 2,
+      xcargs: "COMPILER_INDEX_STORE_ENABLE=NO",
       result_bundle: true,
       output_directory: "fastlane/test_output"
     )

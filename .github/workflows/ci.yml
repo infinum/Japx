@@ -19,14 +19,14 @@ defaults:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     name: CI
     if: ${{ !github.event.pull_request.draft }}
     runs-on: macos-26   # pinned: macos-latest moves to new images, which can drop the Xcode selected below
-    timeout-minutes: 60   # a cold run takes about 20 minutes, most of it pod install and pod lib lint
+    timeout-minutes: 60   # a cold run takes about 20 minutes, most of it pod lib lint
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -52,11 +52,6 @@ jobs:
           nohup bash -c 'xcrun simctl bootstatus "$SIM_ID" -b > /dev/null &&
             xcrun simctl spawn "$SIM_ID" launchctl disable user/foreground/com.apple.mediaanalysisd &&
             xcrun simctl spawn "$SIM_ID" launchctl bootout user/foreground/com.apple.mediaanalysisd' > /dev/null 2>&1 &
-
-      # Resolves the CocoaPods example against the local podspec.
-      - name: Install example pods
-        working-directory: Examples/Cocoapods
-        run: pod install
 
       # The Japx scheme builds Core only, and Japx_Tests imports Core alone. The four adapters
       # are not in that scheme, and putting them there would not help: every adapter file is
