@@ -38,7 +38,7 @@ It works by transferring `Dictionary` to `Dictionary`, so you can use [Codable][
 
 * iOS 10.0+
 * macOS 10.12+
-* Swift 5.0+
+* Swift 5.6+
 
 ## Getting started
 
